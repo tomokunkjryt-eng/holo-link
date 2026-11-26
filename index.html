@@ -703,6 +703,16 @@ h1{
   #filterButton{ width:100px; }
   #filterArea{ width:190px; }
 }
+
+
+/* =====================================================
+   ランダム・スワイプ登場演出
+   画面内のカードは消さず、入ってくるときだけ演出する
+===================================================== */
+.card.swipe-managed:not(.live){
+  animation:none;
+}
+
 </style>
 </head>
 
@@ -731,6 +741,7 @@ h1{
           <button class="filter" data-group="ReGLOSS">ReGLOSS</button>
           <button class="filter" data-group="FLOW GLOW">FLOW GLOW</button>
           <button class="filter" data-group="アソビ★まわり隊！">アソビ★まわり隊！</button>
+          <button class="filter" data-group="運営">YAGOO</button>
         </div>
       </div>
     </div>
@@ -938,12 +949,88 @@ function createCard(m,index){
 
 members.forEach(createCard);
 
+/* =====================================================
+   YAGOO（谷郷元昭）特別カード
+   写真は images/yagoo_01.jpg ～ images/yagoo_03.jpg に配置
+===================================================== */
+(function createYagooCard(){
+  const card=document.createElement("article");
+  card.className="card yagoo-card";
+  card.dataset.name="谷郷元昭 yagoo";
+  card.dataset.groups="運営";
+  card.style.cursor="default";
+
+  const profile=document.createElement("div");
+  profile.className="profile-button";
+  const avatar=document.createElement("img");
+  avatar.className="avatar";
+  avatar.alt="谷郷元昭";
+  avatar.src="images/yagoo01.jpg";
+  avatar.style.transition="opacity .35s ease, transform .35s ease";
+  avatar.onerror=function(){
+    avatar.onerror=null;
+    avatar.src=fallbackAvatar;
+  };
+  profile.appendChild(avatar);
+
+  const name=document.createElement("div");
+  name.className="name";
+  name.textContent="谷郷元昭";
+  const group=document.createElement("div");
+  group.className="group";
+  group.textContent="YAGOO ｜ 運営";
+
+  const socials=document.createElement("div");
+  socials.className="socials";
+  const x=document.createElement("a");
+  x.className="social";
+  x.href="https://x.com/tanigox";
+  x.target="_blank";
+  x.rel="noopener noreferrer";
+  x.setAttribute("aria-label","谷郷元昭のX");
+  x.style.display="inline-flex";
+  x.style.alignItems="center";
+  x.style.justifyContent="center";
+  x.style.fontSize="22px";
+  x.style.fontWeight="900";
+  x.style.textDecoration="none";
+  x.style.color="#111827";
+  x.textContent="𝕏";
+  socials.appendChild(x);
+
+  card.appendChild(profile);
+  card.appendChild(name);
+  card.appendChild(group);
+  card.appendChild(socials);
+  membersBox.appendChild(card);
+
+  const photos=Array.from({length:3},(_,i)=>`images/yagoo_${String(i+1).padStart(2,"0")}.jpg`);
+  let current=0;
+  function changePhoto(){
+    let next=Math.floor(Math.random()*photos.length);
+    if(photos.length>1 && next===current) next=(next+1+Math.floor(Math.random()*(photos.length-1)))%photos.length;
+    current=next;
+    avatar.style.opacity="0";
+    window.setTimeout(()=>{
+      avatar.onerror=function(){
+        avatar.onerror=null;
+        avatar.src=fallbackAvatar;
+        avatar.style.opacity="1";
+      };
+      avatar.onload=()=>{ avatar.style.opacity="1"; };
+      avatar.src=photos[current];
+    },180);
+  }
+  changePhoto();
+  window.setInterval(changePhoto,3000);
+})();
+
 let selectedGroup="all";
 function applyFilter(){
   const query=searchBox.value.trim().toLowerCase();
   document.querySelectorAll(".card").forEach(function(card){
     const name=card.dataset.name;
-    const groups=card.dataset.groups.split("|");
+    const groups=(card.dataset.groups||"").split("|");
     const nameOK=name.includes(query);
     const groupOK=selectedGroup==="all" || groups.includes(selectedGroup);
     card.classList.toggle("hidden",!(nameOK && groupOK));
@@ -1289,7 +1376,7 @@ setInterval(function(){
   members.forEach(function(m,index){ updateCard(m,index); });
 },30000);
 
-statusBox.textContent=members.length+"人を表示しています";
+statusBox.textContent=(members.length+1)+"人を表示しています";
 applyFilter();
 refreshFromWorker();
 
@@ -2635,6 +2722,87 @@ if(dotHoloToggle){
     dotHoloToggle.textContent = dotHoloVisible ? "ドット：ON" : "ドット：OFF";
   });
 }
+</script>
+
+<script>
+
+/* =====================================================
+   スクロール連動ランダム登場演出
+   ・画面に入るときだけランダム演出
+   ・画面内にあるカードを消したり薄くしたりしない
+   ・退場時のアニメーションは行わず、画面外でもカード自体は保持
+===================================================== */
+(function initRandomSwipeEffects(){
+  if(!('IntersectionObserver' in window) ||
+     window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    return;
+  }
+
+  const enterEffects = [
+    [{opacity:0, transform:'translate3d(-90px,0,0) rotate(-4deg)', filter:'blur(4px)'},
+     {opacity:1, transform:'translate3d(0,0,0) rotate(0)', filter:'blur(0)'}],
+    [{opacity:0, transform:'translate3d(90px,0,0) rotate(4deg)', filter:'blur(4px)'},
+     {opacity:1, transform:'translate3d(0,0,0) rotate(0)', filter:'blur(0)'}],
+    [{opacity:0, transform:'scale(.94)', filter:'blur(12px)'},
+     {opacity:1, transform:'scale(1)', filter:'blur(0)'}],
+    [{opacity:0, transform:'scale(1.08) translateY(12px)', filter:'blur(20px) brightness(1.2)'},
+     {opacity:.75, filter:'blur(7px)', offset:.55},
+     {opacity:1, transform:'scale(1) translateY(0)', filter:'blur(0) brightness(1)'}],
+    [{opacity:0, transform:'translate3d(0,48px,0) skewY(4deg)', clipPath:'inset(100% 0 0 0 round 20px)'},
+     {opacity:1, transform:'translate3d(0,-3px,0) skewY(-1deg)', clipPath:'inset(0 0 0 0 round 20px)', offset:.8},
+     {opacity:1, transform:'translate3d(0,0,0) skewY(0)', clipPath:'inset(0 0 0 0 round 20px)'}],
+    [{opacity:0, transform:'scale(.55) rotate(-7deg)', filter:'blur(7px)'},
+     {opacity:1, transform:'scale(1.03) rotate(1deg)', filter:'blur(0)', offset:.8},
+     {opacity:1, transform:'scale(1) rotate(0)'}],
+    [{opacity:0, transform:'perspective(700px) rotateY(60deg) translateY(14px)', filter:'blur(4px)'},
+     {opacity:1, transform:'perspective(700px) rotateY(0) translateY(0)', filter:'blur(0)'}],
+    [{opacity:0, transform:'translate3d(60px,42px,0) rotate(7deg) scale(.92)', filter:'blur(6px)'},
+     {opacity:1, transform:'translate3d(0,0,0) rotate(0) scale(1)', filter:'blur(0)'}]
+  ];
+
+  const activeAnimations=new WeakMap();
+  const random=list=>list[Math.floor(Math.random()*list.length)];
+  function play(card){
+    const previous=activeAnimations.get(card);
+    if(previous) previous.cancel();
+    card.classList.add('swipe-managed');
+    const animation=card.animate(random(enterEffects),{
+      duration:650+Math.random()*350,
+      easing:'cubic-bezier(.18,.78,.22,1)',
+      fill:'both'
+    });
+    activeAnimations.set(card,animation);
+    animation.onfinish=()=>{
+      animation.cancel();
+      if(activeAnimations.get(card)===animation) activeAnimations.delete(card);
+    };
+  }
+
+  const observer=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      const card=entry.target;
+      if(entry.isIntersecting && card.dataset.swipeInView!=='1'){
+        card.dataset.swipeInView='1';
+        play(card);
+      }else if(!entry.isIntersecting){
+        card.dataset.swipeInView='0';
+        const animation=activeAnimations.get(card);
+        if(animation){ animation.cancel(); activeAnimations.delete(card); }
+      }
+    });
+  },{threshold:0.08,rootMargin:'-2% 0px -2% 0px'});
+
+  function observeCards(root){
+    (root||document).querySelectorAll('.card:not([data-swipe-observed])').forEach(card=>{
+      card.dataset.swipeObserved='1';
+      observer.observe(card);
+    });
+  }
+  observeCards(document);
+  const list=document.getElementById('members');
+  if(list) new MutationObserver(()=>observeCards(list)).observe(list,{childList:true});
+})();
+
 </script>
 
 </body>
